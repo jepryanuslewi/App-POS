@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:geprekbrotherid/main.dart';
 import 'package:geprekbrotherid/models/product_model.dart';
 import 'package:geprekbrotherid/screens/widgets/responsive_layout.dart';
+import 'package:geprekbrotherid/service/app_cache_service.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -66,24 +67,31 @@ class _ManageMenuScreenAdminState extends State<ManageMenuScreenAdmin> {
     }
 
     try {
+      final forceRefresh = !showLoading;
       final results = await Future.wait([
-        supabase
-            .from('products')
-            .select()
-            .isFilter('deleted_at', null)
-            .order('id', ascending: true),
-        supabase.from('categories').select().order('id', ascending: true),
+        AppCacheService.getProducts(
+          forceRefresh: forceRefresh,
+          onCached: (cached) {
+            if (!mounted) return;
+            setState(() {
+              _products = cached;
+              _isLoading = false;
+            });
+          },
+        ),
+        AppCacheService.getCategories(
+          forceRefresh: forceRefresh,
+          onCached: (cached) {
+            if (!mounted) return;
+            setState(() {
+              _categories = cached;
+            });
+          },
+        ),
       ]);
 
-      final products = (results[0] as List)
-          .map(
-            (item) => Product.fromJson(Map<String, dynamic>.from(item as Map)),
-          )
-          .toList();
-
-      final categories = (results[1] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map))
-          .toList();
+      final products = results[0] as List<Product>;
+      final categories = results[1] as List<Map<String, dynamic>>;
 
       if (!mounted) return;
 
@@ -157,6 +165,7 @@ class _ManageMenuScreenAdminState extends State<ManageMenuScreenAdmin> {
           .update({'is_tersedia': nilaiBaru})
           .eq('id', produk.id);
 
+      AppCacheService.invalidateProducts();
       await _muatData(showLoading: false);
       if (!mounted) return;
 
@@ -249,8 +258,11 @@ class _ManageMenuScreenAdminState extends State<ManageMenuScreenAdmin> {
     try {
       await supabase.from('products').delete().eq('id', produk.id);
 
+      AppCacheService.invalidateProducts();
       if (!mounted) return;
       setState(() => _products.removeWhere((item) => item.id == produk.id));
+      await _muatData(showLoading: false);
+      if (!mounted) return;
       _tampilkanPesan('Menu berhasil dihapus');
     } catch (e) {
       if (!mounted) return;
@@ -375,6 +387,7 @@ class _ManageMenuScreenAdminState extends State<ManageMenuScreenAdmin> {
                 if (!dialogContext.mounted) return;
                 Navigator.pop(dialogContext);
 
+                AppCacheService.invalidateProducts();
                 await _muatData(showLoading: false);
                 if (!mounted) return;
 

@@ -25,6 +25,17 @@ class Product {
       isTersedia: (json['is_tersedia'] as bool?) ?? true,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'category_id': categoryId,
+      'nama_produk': namaProduk,
+      'harga': harga,
+      'gambar_url': gambarUrl,
+      'is_tersedia': isTersedia,
+    };
+  }
 }
 
 class CartItem {

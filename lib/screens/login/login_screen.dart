@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geprekbrotherid/main.dart';
 import 'package:geprekbrotherid/screens/widgets/responsive_layout.dart';
+import 'package:geprekbrotherid/service/app_cache_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -56,9 +57,16 @@ class _LoginScreenState extends State<LoginScreen> {
 
       final profile = await supabase
           .from('profiles')
-          .select('role, nama')
+          .select('nama, email, role')
           .eq('id', user.id)
           .maybeSingle();
+
+      if (profile != null) {
+        await AppCacheService.cacheProfile(
+          user.id,
+          Map<String, dynamic>.from(profile),
+        );
+      }
 
       final role =
           (profile?['role'] as String?)?.toLowerCase().trim() ?? 'kasir';

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geprekbrotherid/main.dart';
 import 'package:geprekbrotherid/screens/widgets/responsive_layout.dart';
+import 'package:geprekbrotherid/service/app_cache_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -77,25 +78,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     try {
-      final profile = await supabase
-          .from('profiles')
-          .select('role, nama')
-          .eq('id', user.id)
-          .maybeSingle();
+      final forceRefresh = !showLoading;
+      final profile = await AppCacheService.getProfile(
+        user.id,
+        forceRefresh: forceRefresh,
+      );
 
       final role =
           (profile?['role'] as String?)?.toLowerCase().trim() ?? _role;
       final nama = (profile?['nama'] as String?)?.trim() ?? '';
 
-      final productsRes = await supabase
-          .from('products')
-          .select('id, is_tersedia')
-          .isFilter('deleted_at', null);
+      final productsList = await AppCacheService.getProducts(
+        forceRefresh: forceRefresh,
+      );
 
-      final productsList = productsRes as List;
       final totalProduk = productsList.length;
       final produkTersedia = productsList
-          .where((item) => item['is_tersedia'] == true)
+          .where((item) => item.isTersedia)
           .length;
 
       final now = DateTime.now();

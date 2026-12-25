@@ -3,6 +3,7 @@ import 'package:geprekbrotherid/main.dart';
 import 'package:geprekbrotherid/screens/widgets/change_password_card.dart';
 import 'package:geprekbrotherid/screens/widgets/profile_info_card.dart';
 import 'package:geprekbrotherid/screens/widgets/responsive_layout.dart';
+import 'package:geprekbrotherid/service/app_cache_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -39,11 +40,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     setState(() => _isLoadingProfile = true);
     try {
-      final data = await supabase
-          .from('profiles')
-          .select('nama, email, role')
-          .eq('id', user.id)
-          .maybeSingle();
+      final data = await AppCacheService.getProfile(
+        user.id,
+        onCached: (cached) {
+          if (!mounted) return;
+          setState(() {
+            _nama = (cached['nama'] as String?)?.trim() ?? '';
+            _email = ((cached['email'] as String?) ?? (user.email ?? '')).trim();
+            _pendingEmail = (user.newEmail ?? '').trim();
+            _role = ((cached['role'] as String?) ?? 'kasir').toLowerCase().trim();
+            _isLoadingProfile = false;
+          });
+        },
+      );
 
       if (!mounted) return;
       setState(() {
@@ -110,6 +119,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     setState(() => _isLoggingOut = true);
     try {
+      await AppCacheService.clearProfileOnLogout();
       await supabase.auth.signOut();
       if (!mounted) return;
       Navigator.pushNamedAndRemoveUntil(context, '/login', (_) => false);
@@ -271,6 +281,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               _email = email;
               _pendingEmail = pendingEmail;
             });
+            final user = supabase.auth.currentUser;
+            if (user != null) {
+              AppCacheService.cacheProfile(user.id, {
+                'nama': nama,
+                'email': email,
+                'role': _role,
+              });
+            }
           },
       onResult: (msg, {isError = false}) => _showSnack(msg, isError: isError),
     );

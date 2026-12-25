@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:geprekbrotherid/main.dart';
 import 'package:geprekbrotherid/screens/widgets/responsive_layout.dart';
+import 'package:geprekbrotherid/service/app_cache_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class CekSesiScreen extends StatefulWidget {
@@ -35,11 +36,7 @@ class _CekSesiScreenState extends State<CekSesiScreen> {
     String nama = '';
 
     try {
-      final profile = await supabase
-          .from('profiles')
-          .select('role, nama')
-          .eq('id', session.user.id)
-          .maybeSingle();
+      final profile = await AppCacheService.getProfile(session.user.id);
 
       final rawRole = (profile?['role'] as String?)?.toLowerCase().trim();
       if (rawRole != null && rawRole.isNotEmpty) {

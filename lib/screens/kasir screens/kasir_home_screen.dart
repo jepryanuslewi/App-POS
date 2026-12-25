@@ -3,6 +3,7 @@ import 'package:geprekbrotherid/main.dart';
 import 'package:geprekbrotherid/models/product_model.dart';
 import 'package:geprekbrotherid/screens/checkout_sheet.dart';
 import 'package:geprekbrotherid/screens/widgets/responsive_layout.dart';
+import 'package:geprekbrotherid/service/app_cache_service.dart';
 
 class KasirHomeScreen extends StatefulWidget {
   const KasirHomeScreen({super.key, this.initialRole, this.initialNama});
@@ -57,11 +58,22 @@ class _KasirHomeScreenState extends State<KasirHomeScreen> {
     if (user == null) return;
 
     try {
-      final profile = await supabase
-          .from('profiles')
-          .select('role, nama')
-          .eq('id', user.id)
-          .maybeSingle();
+      final profile = await AppCacheService.getProfile(
+        user.id,
+        onCached: (cached) {
+          if (!mounted) return;
+          final fetchedRole = (cached['role'] as String?)?.toLowerCase().trim();
+          final fetchedNama = (cached['nama'] as String?)?.trim();
+          setState(() {
+            if (fetchedRole != null && fetchedRole.isNotEmpty) {
+              _role = fetchedRole;
+            }
+            if (fetchedNama != null && fetchedNama.isNotEmpty) {
+              _namaUser = fetchedNama;
+            }
+          });
+        },
+      );
 
       if (!mounted) return;
       final fetchedRole = (profile?['role'] as String?)?.toLowerCase().trim();
@@ -85,18 +97,20 @@ class _KasirHomeScreenState extends State<KasirHomeScreen> {
       setState(() => _isLoading = true);
     }
     try {
-      final response = await supabase
-          .from('products')
-          .select()
-          .isFilter('deleted_at', null)
-          .eq('is_tersedia', true)
-          .order('id', ascending: true);
+      final allProducts = await AppCacheService.getProducts(
+        forceRefresh: !showLoading,
+        onCached: (cached) {
+          if (!mounted) return;
+          setState(() {
+            _products = cached.where((p) => p.isTersedia).toList();
+            _isLoading = false;
+          });
+        },
+      );
 
       if (!mounted) return;
       setState(() {
-        _products = (response as List)
-            .map((item) => Product.fromJson(item))
-            .toList();
+        _products = allProducts.where((p) => p.isTersedia).toList();
         _isLoading = false;
       });
     } catch (e) {
